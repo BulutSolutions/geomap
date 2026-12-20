@@ -2,11 +2,30 @@
 
 Turn a Waveshare ESP32-S3-Touch-AMOLED-2.16 into a small time-lapse display for Earth and the Sun. Pick a satellite view, zoom into a weather system or leave a sequence playing on your desk.
 
-All application features are available without payment, registration, a license key or a separate launcher. **Fresh imagery needs Wi-Fi and a compatible GeoMap satellite service.** The default public endpoint provides 15 views. The project contains the firmware client. It does not include hosting credentials, a private service address or a backend deployment.
+<p align="center">
+  <img src="docs/images/earth.webp" width="31%" alt="Earth East with clouds over the Atlantic, a clock and a settings gear">
+  <img src="docs/images/satellite.png" width="31%" alt="Satellite settings with Fast playback selected and a 20-frame time lapse">
+  <img src="docs/images/sun.webp" width="31%" alt="Animated view of the Sun in the He304 channel">
+</p>
+
+*Emulator captures using NOAA GOES-19 imagery. GeoColor by CIRA and NOAA.*
+
+<details>
+<summary><strong>Watch the 26-second walkthrough here</strong></summary>
+
+![GeoMap walkthrough showing how to zoom, adjust playback speed and switch from Earth to the Sun](docs/images/walkthrough.webp)
+
+Drag up to zoom in and down to zoom out. Tap the map, open the gear and select **Satellite**. Pick a speed, then tap **Choose satellite**. Select **Sun (He304)** and tap the check mark.
+
+</details>
+
+[Download the video (MP4, 3 MB)](https://github.com/BulutSolutions/geomap/raw/main/docs/geomap.mp4) · [Build and install](#build) · [First start](#first-start)
+
+All 15 views are free. You can use every feature without an account, license key or launcher. **Fresh imagery needs Wi-Fi.** The firmware connects to the public GeoMap service by default. See [service configuration](SERVICE.md) to use a different source.
 
 ## What you can do
 
-- Choose Earth, regional weather, infrared, wind or solar views. Swipe or shake to switch and drag vertically to zoom.
+- Choose Earth, regional weather, infrared, wind or solar views. Switch views in **Settings → Satellite → Choose satellite** and drag vertically on the map to zoom.
 - Play 10–25 frames at three speeds and refresh the selected view every 10, 20 or 30 minutes.
 - Adjust theme, custom hue, brightness, night dimming, date, clock format, battery visibility and automatic overlay hiding.
 - Read service alerts, track read status and jump to related views when an alert offers a link.
