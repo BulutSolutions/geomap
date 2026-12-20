@@ -295,6 +295,20 @@ const char* clock_summary(char* buf, size_t len) {
     return buf;
 }
 
+void build_imagery_credits(lv_obj_t* box) {
+    lv_obj_t* text = lv_label_create(box);
+    lv_obj_set_width(text, LV_PCT(100));
+    lv_obj_set_style_text_font(text, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(text, lv_color_hex(0xD0D7DE), 0);
+    lv_obj_set_style_text_line_space(text, 4, 0);
+    lv_label_set_text_static(text,
+        "NOAA/NESDIS Center for Satellite\n"
+        "Applications and Research (STAR)\n"
+        "GeoColor by CIRA/NOAA\n\n"
+        "Images and alerts may be delayed.\n"
+        "Do not use for forecasts or emergencies.");
+}
+
 // ---- Tables ----------------------------------------------------------------------------------------------
 
 const HandeSettingsRow kSourceRows[] = {
@@ -400,6 +414,11 @@ void ui_settings_open() {
     };
     static constexpr HandeSettingsSection setupSection{"SETUP", setupRows, 1};
     config.wifi_extra = &setupSection;
+    static constexpr HandeSettingsRow aboutRows[] = {
+        hande_row_custom(nullptr, build_imagery_credits)
+    };
+    static constexpr HandeSettingsSection imagerySection{"DEFAULT IMAGERY", aboutRows, 1};
+    config.about_extra = &imagerySection;
     config.wifi_connected = wifi_is_connected;
     config.wifi_ssid = wifi_get_ssid;
     config.wifi_rssi = wifi_get_rssi;

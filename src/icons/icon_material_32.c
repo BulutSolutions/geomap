@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Google Material Symbols Outlined, subset and converted to an LVGL bitmap font.
+// See licenses/material-symbols.txt for the license.
 /*******************************************************************************
  * Size: 32 px
  * Bpp: 1

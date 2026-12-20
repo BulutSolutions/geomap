@@ -42,5 +42,4 @@
 // Montserrat is for readable text. These display families are limited to titles or clock/display UI.
 #define AMOLED_READABLE_TEXT_FONT_FAMILY "Montserrat"
 #define AMOLED_TITLE_FONT_FAMILY "Bruno Ace SC"
-#define AMOLED_TITLE_ALTERNATE_FONT_FAMILY "Orbitron"
 #define AMOLED_CLOCK_DISPLAY_FONT_FAMILY "DSEG7"

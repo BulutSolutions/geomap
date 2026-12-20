@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: OFL-1.1
+// Copyright 2023 The Bruno Ace Project Authors (https://github.com/googlefonts/Bruno-ace)
+// Bruno Ace SC subset converted to LVGL bitmap data. See licenses/font-brunoacesc.txt.
 /*******************************************************************************
  * Size: 14 px
  * Bpp: 4

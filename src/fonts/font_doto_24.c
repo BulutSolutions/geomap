@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: OFL-1.1
+// Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+// Doto subset converted to LVGL bitmap data. See licenses/font-doto.txt.
 /*******************************************************************************
  * Size: 24 px
  * Bpp: 4

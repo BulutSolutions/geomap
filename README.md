@@ -8,7 +8,7 @@ Turn a Waveshare ESP32-S3-Touch-AMOLED-2.16 into a small time-lapse display for 
   <img src="docs/images/sun.webp" width="31%" alt="Animated view of the Sun in the He304 channel">
 </p>
 
-*Emulator captures using NOAA GOES-19 imagery. GeoColor by CIRA and NOAA.*
+*Emulator captures with GOES-19 imagery from the [NOAA/NESDIS Center for Satellite Applications and Research (STAR)](https://www.star.nesdis.noaa.gov/GOES/index.php). GeoColor by CIRA/NOAA.*
 
 <details>
 <summary><strong>Watch the 26-second walkthrough here</strong></summary>
@@ -67,6 +67,10 @@ The service provides the catalog, time zone, regional alerts and precomputed SPK
 
 Network credentials are stored in the device's local preferences. They never form part of a satellite request. No persistent device identifier, hardware address, license record or crash report is sent to the imagery service. Like any network service, it can observe the connecting IP address, request timing and selected views. The service uses IP-based geography to tailor time zone and alerts. The gateway derives a short-lived daily network key to throttle excess requests. No raw addresses are written to application logs by the gateway. Cloudflare still processes network metadata. The board also uses public time servers. Preferences are not encrypted by this project. Treat flash backups and service presets as private.
 
-Geostationary imagery comes from NOAA. GeoColor imagery is credited to CIRA and NOAA. Imagery and alerts may be delayed or unavailable. See [notices](THIRD_PARTY_NOTICES.md) for attribution and dependencies.
+## Imagery and licensing
 
-The original application code uses the [MIT License](LICENSE). Third-party components retain their own terms.
+**For information only.** Images and alerts can be delayed or unavailable. Do not rely on GeoMap for weather forecasts, emergency warnings or safety decisions. Use official local services for those purposes.
+
+Open **Settings → About** for the default imagery credits. See [third-party notices](THIRD_PARTY_NOTICES.md) for the satellite products shown in the demo, their sources and the software licenses.
+
+The [MIT License](LICENSE) covers GeoMap’s original application code. Third-party code, fonts, icons, satellite imagery and alert data retain their own terms. No endorsement by NOAA or its partners is implied.

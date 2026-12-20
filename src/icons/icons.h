@@ -2,14 +2,11 @@
 #include "lvgl.h"
 
 // ==========================================
-// MATERIAL ICON & CUSTOM FONTS
+// MATERIAL SYMBOLS
 // ==========================================
 LV_FONT_DECLARE(icon_material_24);
 LV_FONT_DECLARE(icon_material_32);
 LV_FONT_DECLARE(icon_material_48);
-LV_FONT_DECLARE(font_orbitron_20);
-LV_FONT_DECLARE(font_orbitron_28);
-LV_FONT_DECLARE(font_orbitron_48);
 
 // ==========================================
 // ICON UNICODE DEFINES
