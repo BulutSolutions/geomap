@@ -1,0 +1,72 @@
+name: Browser installer package
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      TARGET: geomap
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Check version before compiling
+        run: |
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          header = Path("src/version.h").read_text()
+          version = re.search(r'^#define\s+FIRMWARE_VERSION_STRING\s+"(\d+\.\d+\.\d+)"', header, re.M)[1]
+          if os.environ["GITHUB_REF_TYPE"] == "tag" and os.environ["GITHUB_REF_NAME"] not in (version, "v"+version):
+              raise SystemExit("Release tag must match FIRMWARE_VERSION_STRING")
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print("VERSION="+version, file=out)
+          PY
+      - name: Build and test
+        run: |
+          python -m pip install platformio==6.2.0
+          pio test -e native
+          pio run -e "$TARGET"
+      - name: Collect only browser images and notices
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, re, shutil
+          from pathlib import Path
+          build = Path(".pio/build") / os.environ["TARGET"]
+          dest = Path("usb-package")
+          dest.mkdir()
+          images = [build / f"{name}.bin" for name in ("bootloader", "partitions", "firmware")]
+          images.append(Path.home()/".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin")
+          notices = [Path("LICENSE"), Path("THIRD_PARTY_NOTICES.md"), *sorted(Path("licenses").rglob("*.txt"))]
+          if len(notices) < 3:
+              raise SystemExit("Missing third-party licenses")
+          (dest/"notices.txt").write_text("\n\n".join(str(p)+"\n"+p.read_text() for p in notices))
+          for image in images:
+              shutil.copyfile(image, dest/image.name)
+          files = {}
+          for path in dest.iterdir():
+              data = path.read_bytes()
+              if not data or re.search(rb"/(?:Users|home|private/tmp)/|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----",data):
+                  raise SystemExit(f"Check {path.name} before distribution")
+              files[path.name] = hashlib.sha256(data).hexdigest()
+          metadata = dict(repo=os.environ["GITHUB_REPOSITORY"], commit=os.environ["GITHUB_SHA"],
+                          version=os.environ["VERSION"], files=files)
+          (dest/"package.json").write_text(json.dumps(metadata, sort_keys=True)+"\n")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-usb
+          path: usb-package/
+          if-no-files-found: error
+          retention-days: 30
