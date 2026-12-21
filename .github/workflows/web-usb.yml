@@ -9,7 +9,10 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease) ||
+      (github.event_name == 'push' && github.ref_type == 'tag')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -55,6 +58,8 @@ jobs:
           for image in images:
               shutil.copyfile(image, dest/image.name)
           files = {}
+          if (os.environ["VERSION"].encode()+b"\x00") not in (dest/"firmware.bin").read_bytes():
+              raise SystemExit("Version absent from image")
           for path in dest.iterdir():
               data = path.read_bytes()
               # TLS parsers embed NUL-terminated PEM labels without key data.
@@ -71,3 +76,121 @@ jobs:
           path: usb-package/
           if-no-files-found: error
           retention-days: 30
+
+  deliver:
+    name: Verify and deliver the USB package
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency:
+      group: web-usb-promotion
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      # Do not check out or execute application code in the identity-bearing job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-usb
+          path: package
+          digest-mismatch: error
+      - name: Confirm the published release
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)" = "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main?per_page=1" --jq .status | grep -Ex 'ahead|identical'
+          # A tag-created release can finish after the firmware build.
+          for _ in {1..45}; do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > release.json 2>/dev/null; then
+              jq -e '.draft == false and .prerelease == false and .published_at != null' release.json
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
+      - name: Send verified data with short-lived GitHub identity
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          import {setTimeout as delay} from 'node:timers/promises';
+          const e=process.env;
+          const app=e.GITHUB_REPOSITORY.split('/')[1];
+          const probe=e.GITHUB_EVENT_NAME==='workflow_dispatch';
+          const origin='https://handeos.com';
+          const url=origin+'/web-usb/'+app+'/';
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const data=readFileSync('package/package.json');
+          const key=hash(data), meta=JSON.parse(data);
+          assert.equal(meta.repo,e.GITHUB_REPOSITORY);
+          assert.equal(meta.commit,e.GITHUB_SHA);
+          const names=['bootloader.bin','partitions.bin','firmware.bin','notices.txt',
+                       app==='geoquake'?'littlefs.bin':'boot_app0.bin'];
+          assert.deepEqual(Object.keys(meta.files).sort(),names.sort());
+          const files=new FormData();
+          files.set('package.json',new Blob([data]),'package.json');
+          for(const name of names){
+            const buf=readFileSync('package/'+name);
+            assert.equal(hash(buf),meta.files[name]);
+            files.set(name,new Blob([buf]),name);
+          }
+          async function send(op,body){
+            const u=new URL(e.ACTIONS_ID_TOKEN_REQUEST_URL);
+            u.searchParams.set('audience',url+op+'/'+key);
+            const jwt=await fetch(u,{headers:{Authorization:'bearer '+e.ACTIONS_ID_TOKEN_REQUEST_TOKEN},redirect:'error'});
+            if(!jwt.ok)throw Error('GitHub identity unavailable');
+            const {value}=await jwt.json();
+            const res=await fetch(url+op,{method:'POST',body,headers:{authorization:'Bearer '+value,
+              'x-package-sha256':key},redirect:'error',signal:AbortSignal.timeout(90000)});
+            const info=await res.json().catch(()=>({}));
+            console.log(app,op,res.status,info.status||info.error||'unexpected response');
+            if(!res.ok||!info.status)throw Error('USB package refused');
+            return info;
+          }
+          const info=await send(probe?'probe':'stage',files);
+          assert.equal(info.commit,e.GITHUB_SHA);
+          assert.equal(info.version,meta.version);
+          assert.equal(info.h,key);
+          if(probe){
+            assert.equal(info.status,'checked');
+            console.log('Temporary package verified. No live changes.');
+          }else{
+            assert.equal(info.status,'staged');
+            await delay(75000);
+            async function get(path){
+              const res=await fetch(path,{redirect:'error',signal:AbortSignal.timeout(45000)});
+              assert.equal(res.status,200);
+              return Buffer.from(await res.arrayBuffer());
+            }
+            const root=url+key+'/';
+            const manifest=await get(root+'manifest.json');
+            assert.equal(hash(manifest),info.hash);
+            for(const name of names){
+              const bytes=await get(root+(name==='notices.txt'?'':info.version+'/')+name);
+              assert.equal(hash(bytes),meta.files[name]);
+            }
+            assert.equal((await send('activate')).status,'active');
+            for(let attempt=0;attempt<8;attempt++){
+              await delay(15000);
+              try{
+                const page=(await get(origin+'/usb-'+app)).toString();
+                if(page.includes('data-hash="'+info.hash+'"') &&
+                   page.includes('manifest="/web-usb/'+app+'/'+key+'/manifest.json"') &&
+                   page.includes('data-version="'+info.version+'"')){
+                  console.log('Live installer verified',app,info.version);
+                  process.exit(0);
+                }
+              }catch{}
+            }
+            await send('rollback');
+            throw Error('Public verification failed. Previous package restored.');
+          }
+          JS
