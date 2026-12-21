@@ -57,7 +57,8 @@ jobs:
           files = {}
           for path in dest.iterdir():
               data = path.read_bytes()
-              if not data or re.search(rb"/(?:Users|home|private/tmp)/|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----",data):
+              # TLS parsers embed NUL-terminated PEM labels without key data.
+              if not data or re.search(rb"/(?:Users|home|private/tmp)/|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?!\x00)",data):
                   raise SystemExit(f"Check {path.name} before distribution")
               files[path.name] = hashlib.sha256(data).hexdigest()
           metadata = dict(repo=os.environ["GITHUB_REPOSITORY"], commit=os.environ["GITHUB_SHA"],
